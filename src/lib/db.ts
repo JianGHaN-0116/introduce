@@ -1,58 +1,9 @@
-import { neon } from "@neondatabase/serverless";
+import { getDatabase } from "@netlify/database";
 
-function getSql() {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    throw new Error("DATABASE_URL environment variable is not set");
-  }
-  return neon(databaseUrl);
-}
-
-export async function initDb() {
-  const sql = getSql();
-
-  await sql`
-    CREATE TABLE IF NOT EXISTS site_profile (
-      id INTEGER PRIMARY KEY DEFAULT 1,
-      name TEXT DEFAULT '',
-      title TEXT DEFAULT '',
-      subtitle TEXT DEFAULT '',
-      hero_description TEXT DEFAULT '',
-      email TEXT DEFAULT '',
-      github TEXT DEFAULT '',
-      github_username TEXT DEFAULT '',
-      slogan TEXT DEFAULT '',
-      avatar TEXT DEFAULT '',
-      about_background TEXT DEFAULT '',
-      about_interests TEXT DEFAULT '',
-      about_cards JSONB DEFAULT '[]',
-      research JSONB DEFAULT '[]',
-      projects JSONB DEFAULT '[]',
-      publications JSONB DEFAULT '[]',
-      patents JSONB DEFAULT '[]',
-      experience JSONB DEFAULT '[]',
-      skills JSONB DEFAULT '[]',
-      nav JSONB DEFAULT '[]',
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )
-  `;
-
-  await sql`
-    ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS patents JSONB DEFAULT '[]'
-  `;
-
-  await sql`
-    INSERT INTO site_profile (id) VALUES (1)
-    ON CONFLICT (id) DO NOTHING
-  `;
-}
+const db = getDatabase();
 
 export async function getConfig() {
-  const sql = getSql();
-  await initDb();
-
-  const rows = await sql`SELECT * FROM site_profile WHERE id = 1`;
+  const rows = await db.sql`SELECT * FROM site_profile WHERE id = 1`;
   if (rows.length === 0) return null;
 
   const row = rows[0];
@@ -82,12 +33,9 @@ export async function getConfig() {
 }
 
 export async function saveConfig(config: Record<string, unknown>) {
-  const sql = getSql();
-  await initDb();
-
   const about = (config.about || {}) as Record<string, unknown>;
 
-  await sql`
+  await db.sql`
     UPDATE site_profile SET
       name = ${String(config.name || '')},
       title = ${String(config.title || '')},
